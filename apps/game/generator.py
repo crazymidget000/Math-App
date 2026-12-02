@@ -1,4 +1,4 @@
-"""Database-independent addition and subtraction questions for Stages 1–2."""
+"""Database-independent questions for Stages 1–4."""
 
 from dataclasses import dataclass
 from random import Random
@@ -19,6 +19,18 @@ def _nonnegative_integer(value, name):
     return value
 
 
+def _integer_list(values, name, *, allow_zero):
+    if not isinstance(values, (list, tuple)) or not values:
+        raise ValueError(f"{name} must be a non-empty list of integers")
+    numbers = []
+    for value in values:
+        number = _nonnegative_integer(value, name)
+        if number == 0 and not allow_zero:
+            raise ValueError(f"{name} must not contain zero")
+        numbers.append(number)
+    return numbers
+
+
 def _operand_range(params, name, default_max):
     if name not in params:
         if default_max is None:
@@ -36,10 +48,15 @@ def _operand_range(params, name, default_max):
 def generate_question(params: dict, rng: Random) -> GeneratedQuestion:
     """Generate a question using the monster's JSON params and the supplied RNG.
 
-    Supports ``add`` (inclusive ``max_sum``) and ``sub`` (inclusive ``max_a``),
-    with optional inclusive ``a_range`` and ``b_range``. Omitted ranges default
-    to [0, maximum]; zero operands and zero answers are allowed. Explicit ranges
-    and maximum constraints apply together. Subtraction always has a >= b.
+    Supports ``add`` (inclusive ``max_sum``), ``sub`` (inclusive ``max_a``),
+    ``mul`` (``factors`` with inclusive ``other_max``, or inclusive ranges), and
+    ``div`` (positive ``divisors`` and inclusive ``quotient_max``). Omitted add/sub
+    ranges default to [0, maximum]; zero operands and zero answers are allowed.
+    Explicit ranges and maximum constraints apply together. Subtraction always has
+    a >= b. A factor multiplication uses the factor as the first operand and an
+    integer from 0 through ``other_max`` as the second. Division chooses a positive
+    divisor and a quotient from 0 through ``quotient_max``, then sets the dividend
+    to quotient × divisor.
 
     Draw a feasible first operand, then a feasible second operand, without
     rejection loops. Invalid or impossible configurations raise ValueError.
@@ -47,8 +64,12 @@ def generate_question(params: dict, rng: Random) -> GeneratedQuestion:
     This stateless function leaves battle-level repeat avoidance to the caller.
     """
     operation = params.get("op")
+    if operation == "mul":
+        return _generate_multiplication(params, rng)
+    if operation == "div":
+        return _generate_division(params, rng)
     if operation not in ("add", "sub"):
-        raise ValueError("op must be 'add' or 'sub'")
+        raise ValueError("op must be 'add', 'sub', 'mul', or 'div'")
 
     maximum_key = "max_sum" if operation == "add" else "max_a"
     maximum = (
@@ -79,4 +100,41 @@ def generate_question(params: dict, rng: Random) -> GeneratedQuestion:
         answer, symbol = a - b, "-"
     return GeneratedQuestion(
         prompt=f"{a} {symbol} {b}", a=a, b=b, operation=operation, answer=answer
+    )
+
+
+def _generate_multiplication(params, rng):
+    has_factors = "factors" in params
+    has_ranges = "a_range" in params or "b_range" in params
+    if has_factors and has_ranges:
+        raise ValueError("multiplication accepts factors or operand ranges, not both")
+    if has_factors:
+        factors = _integer_list(params["factors"], "factors", allow_zero=True)
+        if "other_max" not in params:
+            raise ValueError("other_max is required with factors")
+        other_max = _nonnegative_integer(params["other_max"], "other_max")
+        a = rng.choice(factors)
+        b = rng.randint(0, other_max)
+    else:
+        a_min, a_max = _operand_range(params, "a_range", None)
+        b_min, b_max = _operand_range(params, "b_range", None)
+        a = rng.randint(a_min, a_max)
+        b = rng.randint(b_min, b_max)
+    return GeneratedQuestion(prompt=f"{a} × {b}", a=a, b=b, operation="mul", answer=a * b)
+
+
+def _generate_division(params, rng):
+    if "divisors" not in params or "quotient_max" not in params:
+        raise ValueError("division requires divisors and quotient_max")
+    divisors = _integer_list(params["divisors"], "divisors", allow_zero=False)
+    quotient_max = _nonnegative_integer(params["quotient_max"], "quotient_max")
+    divisor = rng.choice(divisors)
+    quotient = rng.randint(0, quotient_max)
+    dividend = quotient * divisor
+    return GeneratedQuestion(
+        prompt=f"{dividend} ÷ {divisor}",
+        a=dividend,
+        b=divisor,
+        operation="div",
+        answer=quotient,
     )

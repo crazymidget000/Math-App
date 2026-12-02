@@ -38,9 +38,9 @@ pytest
 Tests run against the Docker Postgres, so it must be up (`docker compose up -d`).
 Stop it with `docker compose down`; add `-v` to also wipe the data.
 
-## Addition and subtraction generator
+## Question generator
 
-`apps/game/generator.py` implements the Stage 1–2 monster parameter sets in
+`apps/game/generator.py` implements the Stage 1–4 monster parameter sets in
 [`docs/plan.md`](docs/plan.md), section 6. Pass a monster's `question_params` and
 reuse a `random.Random` instance:
 
@@ -54,30 +54,33 @@ question = generate_question({"op": "add", "max_sum": 10}, rng)
 ```
 
 Ranges and maximums are inclusive. Without explicit operand ranges, operands
-start at zero. Subtraction answers are nonnegative. Invalid or impossible
-parameters raise `ValueError`. The battle service keeps the answer on the server
-until the player answers and avoids consecutive duplicate questions.
+start at zero. Subtraction answers are nonnegative. Multiplication uses either a
+factor list or two ranges. Division is built backwards from a positive divisor
+and a whole-number quotient. Invalid or impossible parameters raise `ValueError`.
+The battle service keeps the answer on the server until the player answers and
+avoids consecutive duplicate questions.
 
-The generator tests cover all eight Stage 1–2 configurations and run with pytest,
+The generator tests cover all sixteen Stage 1–4 configurations and run with pytest,
 or independently without Django, Postgres, or third-party packages:
 
 ```bash
 python -m unittest discover -s tests -p test_generator.py
 ```
 
-## Playing Stage 1
+## Playing Stages 1–4
 
 Run `python manage.py migrate` after updating the code. The game migrations create
-Addition Meadow and its four monsters automatically, including on Render where
-the start command already runs migrations. Sign up or log in, open `/play/`, and
-choose **Battle Slime**. Answer the question and press **Attack!**. Correct answers
-deal 20 damage (30 within six seconds); mistakes cost 15 HP, or 20 against the boss.
-There is no time limit. Defeating a monster unlocks the next one.
+Addition Meadow, Subtraction Swamp, Multiplication Mountain, and Division Desert,
+sixteen monsters in all. `python manage.py seed` also fills in Stages 2–4 if they
+are missing. Sign up or log in, open `/play/`, and choose **Battle Slime**. Answer
+the question and press **Attack!**. Correct answers deal 20 damage (30 within six
+seconds); mistakes cost 15 HP, or 20 against the boss. There is no time limit.
+Defeating a monster unlocks the next one, and defeating a boss unlocks the next stage.
 
 You can resume an active battle, leave it, or retry after losing. A win awards XP
-and coins once per battle; replaying a completed monster is allowed. Stage 1 rewards
-are 40/50/60/100 XP and 10/15/20/40 coins. HP and question difficulty follow the plan.
-Later stages are separate stories and are not yet available.
+and coins once per battle; replaying a completed monster is allowed. Each stage's
+rewards are 40/50/60/100 XP and 10/15/20/40 coins. A win that crosses `level × 100`
+XP levels the hero up and keeps the extra XP. Stage 5 is not playable yet.
 
 Battle state is stored on the server. Answer submissions include the question ID
 so repeated or stale submissions cannot attack twice. Services lock the player
