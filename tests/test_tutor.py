@@ -50,7 +50,7 @@ def wrong_question(client, db):
     user = User.objects.create_user(username="wizard-hero", password="wizard-castle-42")
     Player.objects.create(user=user, hero="princess")
     client.force_login(user)
-    battle = services.start_battle(user, Monster.objects.get(order=1).pk)
+    battle = services.start_battle(user, Monster.objects.get(stage__order=1, order=1).pk)
     question = battle.questions.get()
     question.operand_a, question.operand_b = 7, 5
     question.prompt, question.correct_answer = "7 + 5", 12
@@ -241,7 +241,7 @@ def test_hint_endpoint_requires_owner_and_an_answered_wrong_question(
     question = wrong_question
     stranger = User.objects.create_user(username="other-wizard")
     Player.objects.create(user=stranger, hero="prince")
-    other_battle = services.start_battle(stranger, Monster.objects.get(order=1).pk)
+    other_battle = services.start_battle(stranger, Monster.objects.get(stage__order=1, order=1).pk)
     unanswered = question.battle.questions.get(answered_at=None)
     assert client.get(hint_url(question)).status_code == 405
     assert (

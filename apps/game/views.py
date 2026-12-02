@@ -34,6 +34,9 @@ def _render_battle(request, battle, form=None):
     wizard_hint = None
     if last is not None and last.is_correct is False:
         wizard_hint = HintRequest.objects.filter(question=last).first()
+    next_stage = None
+    if battle.status == Battle.Status.WON and battle.monster.is_boss:
+        next_stage = services.unlocked_next_stage(battle.monster)
     return render(
         request,
         template,
@@ -43,6 +46,7 @@ def _render_battle(request, battle, form=None):
             "last": last,
             "form": form,
             "wizard_hint": wizard_hint,
+            "next_stage": next_stage,
         },
     )
 

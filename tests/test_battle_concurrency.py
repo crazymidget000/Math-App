@@ -24,7 +24,7 @@ def test_concurrent_winning_answers_award_once():
     )
     user = User.objects.create_user(username="concurrent-player")
     player = Player.objects.create(user=user, hero="prince")
-    battle = services.start_battle(user, Monster.objects.get(order=1).pk)
+    battle = services.start_battle(user, Monster.objects.get(stage__order=1, order=1).pk)
     Battle.objects.filter(pk=battle.pk).update(monster_hp=20)
     question = battle.questions.get()
     barrier = Barrier(2)

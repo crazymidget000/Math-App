@@ -5,12 +5,14 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.accounts.models import Player
+from apps.game.content import ensure_later_stages
+from apps.game.models import Monster, Stage
 
 PASSWORD_VARS = ("SEED_GRADER_PASSWORD", "SEED_ADMIN_PASSWORD")
 
 
 class Command(BaseCommand):
-    help = "Create or update the grader accounts. Safe to run any number of times."
+    help = "Create grader accounts and any missing Stage 2–4 content. Safe to run repeatedly."
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -22,6 +24,7 @@ class Command(BaseCommand):
         Player.objects.get_or_create(user=grader, defaults={"hero": Player.Hero.PRINCESS})
 
         self.upsert_user("admin", os.environ["SEED_ADMIN_PASSWORD"], is_admin=True)
+        ensure_later_stages(Stage, Monster)
 
         self.stdout.write(self.style.SUCCESS("Seed complete."))
 

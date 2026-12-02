@@ -11,10 +11,10 @@ from apps.accounts.models import Player
 
 from . import progression, rules
 from .generator import generate_question
-from .models import Battle, Monster, Question
+from .models import Battle, Monster, Question, Stage
 
-# Stages whose questions the generator can already produce. Raise this in S3-1.
-PLAYABLE_STAGE_LIMIT = 2
+# Stages 1–4 have questions and monsters. Stage 5 is outside this sprint.
+PLAYABLE_STAGE_LIMIT = 4
 
 
 def progress_for(player):
@@ -58,6 +58,16 @@ def progress_for(player):
             }
         )
     return monsters, stages
+
+
+def unlocked_next_stage(monster):
+    """Return the stage a boss victory opens, or None when no playable stage follows."""
+    if not monster.is_boss:
+        return None
+    nxt = Stage.objects.filter(order=monster.stage.order + 1).first()
+    if nxt is None or nxt.order > PLAYABLE_STAGE_LIMIT:
+        return None
+    return nxt
 
 
 def unlocked(player, monster):

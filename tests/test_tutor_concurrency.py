@@ -27,7 +27,7 @@ def test_simultaneous_hints_share_result_while_next_answer_still_works(monkeypat
     )
     user = User.objects.create_user(username="concurrent-wizard")
     Player.objects.create(user=user, hero="prince")
-    battle = game_services.start_battle(user, Monster.objects.get(order=1).pk)
+    battle = game_services.start_battle(user, Monster.objects.get(stage__order=1, order=1).pk)
     wrong = battle.questions.get()
     game_services.answer_question(user, battle.pk, wrong.pk, wrong.correct_answer + 1)
     next_question = battle.questions.get(answered_at=None)

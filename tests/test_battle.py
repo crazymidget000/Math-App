@@ -1,5 +1,6 @@
 from datetime import timedelta
 from importlib import import_module
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -50,14 +51,34 @@ def submit(client, battle, correct=True, **headers):
     return response, q
 
 
-def test_migration_seeds_all_monsters_idempotently():
+def test_migration_seeds_stage_one_idempotently():
     seed = import_module("apps.game.migrations.0002_stage_one_content").seed_stage_one
     seed(apps, SimpleNamespace(connection=connection))
     seed(apps, SimpleNamespace(connection=connection))
-    assert Stage.objects.count() == 1
-    assert Monster.objects.count() == 4
-    assert list(Monster.objects.values_list("max_hp", flat=True)) == [60, 80, 100, 140]
-    assert Monster.objects.get(order=4).question_params["max_sum"] == 100
+    stage_one = Monster.objects.filter(stage__order=1).order_by("order")
+    assert Stage.objects.filter(order=1).count() == 1
+    assert stage_one.count() == 4
+    assert list(stage_one.values_list("max_hp", flat=True)) == [60, 80, 100, 140]
+    assert stage_one.get(order=4).question_params["max_sum"] == 100
+
+
+def test_later_stage_migration_is_frozen_and_idempotent():
+    source = (
+        Path(__file__).resolve().parents[1] / "apps/game/migrations/0003_stages_two_to_four.py"
+    ).read_text(encoding="utf-8")
+    assert "from apps.game.content" not in source
+    assert "import apps.game.content" not in source
+    seed = import_module("apps.game.migrations.0003_stages_two_to_four").seed_later_stages
+    Stage.objects.filter(order__gt=1).delete()
+    seed(apps, SimpleNamespace(connection=connection))
+    seed(apps, SimpleNamespace(connection=connection))
+    assert Stage.objects.count() == 4
+    assert Monster.objects.count() == 16
+    swamp = Stage.objects.get(order=2)
+    assert (swamp.name, swamp.operation) == ("Subtraction Swamp", "sub")
+    assert swamp.monsters.get(order=4).question_params["b_range"] == [10, 99]
+    desert = Stage.objects.get(order=4)
+    assert desert.monsters.get(order=1).question_params["divisors"] == [2, 5, 10]
 
 
 def test_start_resume_and_locked_monsters(client, hero, slime):
@@ -65,7 +86,7 @@ def test_start_resume_and_locked_monsters(client, hero, slime):
     assert (battle.player_hp, battle.monster_hp) == (100, 60)
     assert battle.questions.count() == 1
     assert start(client, slime).pk == battle.pk
-    goblin = Monster.objects.get(order=2)
+    goblin = Monster.objects.get(stage__order=1, order=2)
     assert client.post(f"/play/monsters/{goblin.pk}/battle/").status_code == 404
     assert Battle.objects.count() == 1
     content = client.get("/play/").content.decode()
@@ -135,7 +156,7 @@ def test_win_awards_once_levels_up_and_unlocks(client, hero, slime):
     assert (hero.xp, hero.coins) == (30, 10)
     html = client.get(f"/battle/{battle.pk}/").content.decode()
     assert "Victory!" in html and "Level up!" in html
-    goblin_battle = start(client, Monster.objects.get(order=2))
+    goblin_battle = start(client, Monster.objects.get(stage__order=1, order=2))
     assert goblin_battle.player_max_hp == 110
 
 
@@ -242,12 +263,106 @@ def test_no_consecutive_repeat(client, hero, slime, monkeypatch):
     assert battle.questions.get(answered_at=None).prompt != previous.prompt
 
 
+def test_non_consecutive_repeat_is_allowed(client, hero, slime, monkeypatch):
+    battle = start(client, slime)
+    first = battle.questions.get()
+    from apps.game.generator import GeneratedQuestion
+
+    middle_prompt = "8 + 1" if first.prompt != "8 + 1" else "7 + 1"
+    sequence = iter(
+        [
+            GeneratedQuestion(middle_prompt, 8, 1, "add", 9),
+            GeneratedQuestion(
+                first.prompt, first.operand_a, first.operand_b, "add", first.correct_answer
+            ),
+        ]
+    )
+    monkeypatch.setattr(services, "generate_question", lambda *args: next(sequence))
+    submit(client, battle, correct=False)
+    assert battle.questions.get(answered_at=None).prompt == middle_prompt
+    submit(client, battle, correct=False)
+    latest = battle.questions.get(answered_at=None)
+    assert latest.prompt == first.prompt
+    assert latest.prompt != middle_prompt
+
+
+def clear_earlier(player, stage_order, monster_order):
+    earlier = list(
+        Monster.objects.filter(stage__order__lt=stage_order).order_by("stage__order", "order")
+    )
+    earlier += list(
+        Monster.objects.filter(stage__order=stage_order, order__lt=monster_order).order_by("order")
+    )
+    for monster in earlier:
+        Battle.objects.create(
+            player=player,
+            monster=monster,
+            player_hp=100,
+            player_max_hp=100,
+            monster_hp=0,
+            monster_max_hp=monster.max_hp,
+            status=Battle.Status.WON,
+        )
+
+
+def test_multiplication_win_levels_up_and_carries_extra_xp(client, hero):
+    hawk = Monster.objects.get(stage__order=3, order=1)
+    clear_earlier(hero, hawk.stage.order, hawk.order)
+    hero.xp = 90
+    hero.save()
+    battle = start(client, hawk)
+    question = battle.questions.get()
+    assert question.operation == "mul"
+    assert "×" in question.prompt
+    assert question.correct_answer == question.operand_a * question.operand_b
+    while battle.status == "active":
+        submit(client, battle)
+    hero.refresh_from_db()
+    assert battle.xp_awarded == 40
+    assert (hero.level, hero.xp, hero.coins) == (2, 30, 10)
+    assert battle.leveled_up
+    html = client.get(f"/battle/{battle.pk}/").content.decode()
+    assert "Level up!" in html
+    assert "Back to Multiplication Mountain" in html
+
+
+def test_division_battle_uses_exact_whole_number_questions(client, hero):
+    beetle = Monster.objects.get(stage__order=4, order=1)
+    clear_earlier(hero, beetle.stage.order, beetle.order)
+    battle = start(client, beetle)
+    question = battle.questions.get()
+    assert question.operation == "div"
+    assert question.operand_b > 0
+    assert question.correct_answer * question.operand_b == question.operand_a
+    assert "÷" in question.prompt
+    _, answered = submit(client, battle)
+    assert answered.is_correct
+    assert battle.monster_hp < beetle.max_hp
+
+
+def test_stage_four_boss_victory_does_not_open_stage_five(client, hero):
+    sphinx = Monster.objects.get(stage__order=4, order=4)
+    clear_earlier(hero, sphinx.stage.order, sphinx.order)
+    battle = start(client, sphinx)
+    while battle.status == "active":
+        submit(client, battle)
+    assert battle.status == "won"
+    html = client.get(f"/battle/{battle.pk}/").content.decode()
+    assert "Division Desert complete!" in html
+    assert "is unlocked" not in html
+    assert "Back to Division Desert" in html
+    assert not Stage.objects.filter(order__gt=4).exists()
+
+
 def test_entire_stage_is_playable(client, hero):
-    for monster in Monster.objects.all():
+    for monster in Monster.objects.filter(stage__order=1).order_by("order"):
         battle = start(client, monster)
         while battle.status == "active":
             response, _ = submit(client, battle)
             assert response.status_code == 302
         assert battle.status == "won"
     assert Battle.objects.filter(player=hero, status="won").count() == 4
-    assert "Addition Meadow complete" in client.get(f"/battle/{battle.pk}/").content.decode()
+    html = client.get(f"/battle/{battle.pk}/").content.decode()
+    assert "Addition Meadow complete!" in html
+    assert "Subtraction Swamp is unlocked." in html
+    assert "Back to Addition Meadow" in html

@@ -37,13 +37,16 @@
       <h2>Victory!</h2>
       <p>You earned {{ battle.xp_awarded }} XP and {{ battle.coins_awarded }} coins.</p>
       {% if battle.leveled_up %}<p>Level up! You are now level {{ battle.player.level }}.</p>{% endif %}
-      {% if battle.monster.is_boss %}<p>Addition Meadow complete! More stages are coming soon.</p>{% endif %}
+      {% if battle.monster.is_boss %}
+        <p>{{ battle.monster.stage.name }} complete!</p>
+        {% if next_stage %}<p>{{ next_stage.name }} is unlocked.</p>{% endif %}
+      {% endif %}
     {% elif battle.status == "lost" %}
       <h2>Good effort. Try again!</h2><p>Your XP and coins are safe.</p>
     {% else %}<h2>You left the battle.</h2>{% endif %}
     <form method="post" action="{% url 'start_battle' battle.monster_id %}">
       {% csrf_token %}<button type="submit">Play again</button>
     </form>
-    <a href="{% url 'play' %}" role="button" class="secondary">Back to Addition Meadow</a>
+    <a href="{% url 'play' %}" role="button" class="secondary">Back to {{ battle.monster.stage.name }}</a>
   {% endif %}
 </section>
