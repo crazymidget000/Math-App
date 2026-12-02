@@ -38,6 +38,12 @@ pytest
 Tests run against the Docker Postgres, so it must be up (`docker compose up -d`).
 Stop it with `docker compose down`; add `-v` to also wipe the data.
 
+GitHub Actions runs those same commands on every pull request and every push to `main`
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), with a Postgres 17 service.
+Open the **Checks** tab on a PR to see the run. A red `CI / ci` job means lint or tests
+failed; it does not deploy staging or production. Once branch protection is on, `main`
+cannot be merged until that check is green.
+
 ## Addition and subtraction generator
 
 `apps/game/generator.py` implements the Stage 1–2 monster parameter sets in
