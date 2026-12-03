@@ -44,9 +44,11 @@
     {% elif battle.status == "lost" %}
       <h2>Good effort. Try again!</h2><p>Your XP and coins are safe.</p>
     {% else %}<h2>You left the battle.</h2>{% endif %}
+    {% if battle.status != "won" %}
     <form method="post" action="{% url 'start_battle' battle.monster_id %}">
       {% csrf_token %}<button type="submit">Play again</button>
     </form>
-    <a href="{% url 'play' %}" role="button" class="secondary">Back to {{ battle.monster.stage.name }}</a>
+    {% endif %}
+    <a href="{% url 'play' %}" role="button" class="secondary">Back to the map</a>
   {% endif %}
 </section>
