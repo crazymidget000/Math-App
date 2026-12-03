@@ -148,6 +148,24 @@ h3 {
   margin-bottom: 0;
 }
 
+.wizard-strategy {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.wizard-strategy-icon {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.wizard-resting {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--mq-purple) 12%, transparent);
+}
+
 .wizard-loading {
   display: none;
 }
