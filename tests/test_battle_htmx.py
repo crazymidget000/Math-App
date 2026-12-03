@@ -13,16 +13,23 @@ HTMX = {"HTTP_HX_REQUEST": "true"}
 
 @pytest.fixture
 def monster(db):
-    stage = Stage.objects.create(order=1, slug="addition", name="Addition Meadow", operation="add")
-    return Monster.objects.create(
+    # get_or_create: the test database may already contain seeded stages and monsters.
+    stage, _ = Stage.objects.get_or_create(
+        order=1,
+        defaults={"slug": "addition", "name": "Addition Meadow", "operation": "add"},
+    )
+    monster, _ = Monster.objects.get_or_create(
         stage=stage,
         order=1,
-        name="Slime",
-        max_hp=60,
-        xp_reward=10,
-        coin_reward=5,
-        question_params={"op": "add", "max_sum": 10},
+        defaults={
+            "name": "Slime",
+            "max_hp": 60,
+            "xp_reward": 10,
+            "coin_reward": 5,
+            "question_params": {"op": "add", "max_sum": 10},
+        },
     )
+    return monster
 
 
 def make_user(name):
@@ -114,8 +121,9 @@ def test_correct_answer_damages_monster(client, user, battle, headers):
 def test_wrong_answer_damages_hero(client, user, battle, headers):
     client.force_login(user)
     q = current_question(battle)
-    wrong_answer = q.correct_answer + 1
-    client.post(answer_url(battle), {"question_id": q.pk, "answer": wrong_answer}, **headers)
+    client.post(
+        answer_url(battle), {"question_id": q.pk, "answer": q.correct_answer + 1}, **headers
+    )
     battle.refresh_from_db()
     q.refresh_from_db()
     assert q.is_correct is False
