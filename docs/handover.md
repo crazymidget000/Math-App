@@ -79,8 +79,8 @@ app, GitHub never tells Render about new commits, so "Auto-Deploy: On Commit" ne
 
 ### Known issues and to-dos
 
-1. **Sprint docs are in the wrong folder:** `docs/docs/mgt656/` instead of `docs/mgt656/`, which
-   is where the course grades them from. Move them before the Sprint 2 report is due (Nov 18).
+1. **Resolved during Sprint 3 documentation:** moved the team file and Sprint 1–2 reports
+   to `docs/mgt656/`, the directory required for course grading.
 2. **Check production Auto-Deploy is Off** in Render (Settings → Build & Deploy).
 3. **Staging auto-deploy** (see above).
 4. **Rotate secrets that appeared in chat:** the Neon `neondb_owner` password (shared by both
