@@ -1,5 +1,5 @@
-framework: Django
-database: PostgreSQL
+framework: django
+database: postgres
 members:
   - nickname: excited-jackal
     github: jaminii5959
