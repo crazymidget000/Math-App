@@ -25,6 +25,11 @@ AB_TEST_TEAM_NICKNAMES = env_list("AB_TEST_TEAM_NICKNAMES", "blushing-leopard")
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "")
 AI_TIMEOUT_SECONDS = os.environ.get("AI_TIMEOUT_SECONDS", "8")
+# Wizard hints per player per day (UTC); a typo falls back to the plan's default of 10.
+try:
+    AI_DAILY_HINT_LIMIT = max(0, int(os.environ.get("AI_DAILY_HINT_LIMIT", "10")))
+except ValueError:
+    AI_DAILY_HINT_LIMIT = 10
 
 # Render sets this automatically on every web service.
 RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME")

@@ -2,6 +2,15 @@
   <h3 id="wizard-title-{{ question.pk }}">Help with {{ question.prompt }}</h3>
   <div aria-live="polite">
     {% if hint %}
+      {% if hint.is_resting %}
+        <p class="wizard-resting" role="status">
+          <span aria-hidden="true">💤</span> The wizard is resting until tomorrow. Here's a tip to try on your own:
+        </p>
+      {% endif %}
+      <p class="wizard-strategy" data-strategy="{{ hint.strategy_key }}">
+        <span class="wizard-strategy-icon" aria-hidden="true">{{ hint.strategy_icon }}</span>
+        <strong>{{ hint.strategy_label }}</strong>
+      </p>
       <p>{{ hint.response_json.encouragement }}</p>
       <ol>{% for step in hint.response_json.steps %}<li>{{ step }}</li>{% endfor %}</ol>
     {% else %}

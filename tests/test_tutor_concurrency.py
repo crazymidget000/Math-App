@@ -38,7 +38,7 @@ def test_simultaneous_hints_share_result_while_next_answer_still_works(monkeypat
         calls.append(question.pk)
         entered.set()
         assert release.wait(timeout=10)
-        return fallback_hint(question.operation), "ok"
+        return fallback_hint(question.operation), "ok", ""
 
     monkeypatch.setattr("apps.tutor.client.request_hint", provider)
 
@@ -72,3 +72,49 @@ def test_simultaneous_hints_share_result_while_next_answer_still_works(monkeypat
         assert first.result(timeout=5) == duplicate.result(timeout=5)
     assert calls == [wrong.pk]
     assert HintRequest.objects.filter(question=wrong).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_simultaneous_hints_on_different_questions_respect_daily_limit(monkeypatch, settings):
+    if connection.vendor != "postgresql":
+        pytest.skip("requires PostgreSQL row locks")
+    import_module("apps.game.migrations.0002_stage_one_content").seed_stage_one(
+        apps, SimpleNamespace(connection=connection)
+    )
+    settings.AI_DAILY_HINT_LIMIT = 1
+    user = User.objects.create_user(username="greedy-wizard")
+    Player.objects.create(user=user, hero="princess")
+    battle = game_services.start_battle(user, Monster.objects.get(stage__order=1, order=1).pk)
+    wrong = []
+    for _ in range(2):
+        question = battle.questions.get(answered_at=None)
+        game_services.answer_question(user, battle.pk, question.pk, question.correct_answer + 1)
+        wrong.append(question.pk)
+    entered, release = Event(), Event()
+    calls = []
+
+    def provider(question):
+        calls.append(question.pk)
+        entered.set()
+        assert release.wait(timeout=10)
+        return fallback_hint(question.operation), "ok", ""
+
+    monkeypatch.setattr("apps.tutor.client.request_hint", provider)
+
+    def request_hint(pk):
+        close_old_connections()
+        try:
+            return services.hint_for_question(Question.objects.get(pk=pk)).status
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(request_hint, wrong[0])
+        try:
+            assert entered.wait(timeout=5)
+            second = pool.submit(request_hint, wrong[1])
+        finally:
+            release.set()
+        statuses = sorted([first.result(timeout=5), second.result(timeout=5)])
+    assert statuses == ["limit_reached", "ok"]
+    assert len(calls) == 1
