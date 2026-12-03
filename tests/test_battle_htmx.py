@@ -114,7 +114,8 @@ def test_correct_answer_damages_monster(client, user, battle, headers):
 def test_wrong_answer_damages_hero(client, user, battle, headers):
     client.force_login(user)
     q = current_question(battle)
-    client.post(answer_url(battle), {"question_id": q.pk, "answer": q.correct_answer + 1}, **headers)
+    wrong_answer = q.correct_answer + 1
+    client.post(answer_url(battle), {"question_id": q.pk, "answer": wrong_answer}, **headers)
     battle.refresh_from_db()
     q.refresh_from_db()
     assert q.is_correct is False
