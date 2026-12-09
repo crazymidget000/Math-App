@@ -5,7 +5,9 @@ from django.contrib.auth.models import User
 from django.core.management import CommandError, call_command
 
 from apps.accounts.models import Player
-from apps.game.models import Monster, Stage
+from apps.game.models import Battle, Monster, Stage
+from apps.game.progression import DEFEATED
+from apps.game.services import progress_for
 
 
 @pytest.fixture
@@ -43,11 +45,32 @@ class TestSeed:
         assert admin.is_staff and admin.is_superuser
         assert admin.email == ""
 
+    def test_creates_grader_pro_as_advanced_player(self, seed_env):
+        seed()
+        pro = User.objects.get(username="grader-pro")
+        assert pro.check_password("grader-pass-1")
+        assert not pro.is_staff and not pro.is_superuser
+        assert pro.email == ""
+        assert (pro.player.level, pro.player.xp, pro.player.coins) == (5, 0, 0)
+        playable = Monster.objects.filter(stage__order__lte=4)
+        won_ids = set(
+            Battle.objects.filter(player=pro.player, status=Battle.Status.WON).values_list(
+                "monster_id", flat=True
+            )
+        )
+        assert playable.count() == 16
+        assert won_ids == set(playable.values_list("id", flat=True))
+        assert playable.filter(is_boss=True).count() == 4
+
     def test_running_twice_creates_no_duplicates(self, seed_env):
         seed()
         seed()
-        assert User.objects.count() == 2
-        assert Player.objects.count() == 1
+        assert User.objects.count() == 3
+        assert Player.objects.count() == 2
+        pro = Player.objects.get(user__username="grader-pro")
+        won = Battle.objects.filter(player=pro, status=Battle.Status.WON)
+        assert won.count() == 16
+        assert won.values("monster_id").distinct().count() == 16
 
     def test_rerun_applies_changed_passwords(self, seed_env):
         seed()
@@ -55,6 +78,7 @@ class TestSeed:
         seed_env.setenv("SEED_ADMIN_PASSWORD", "admin-pass-2")
         seed()
         assert User.objects.get(username="grader").check_password("grader-pass-2")
+        assert User.objects.get(username="grader-pro").check_password("grader-pass-2")
         assert User.objects.get(username="admin").check_password("admin-pass-2")
 
     def test_rerun_keeps_password_hash_when_unchanged(self, seed_env):
@@ -76,6 +100,24 @@ class TestSeed:
         seed()
         player = Player.objects.get(user__username="grader")
         assert (player.level, player.xp, player.coins) == (3, 50, 40)
+        assert not Battle.objects.filter(player=player).exists()
+
+    def test_rerun_keeps_grader_pro_progress(self, seed_env):
+        seed()
+        Player.objects.filter(user__username="grader-pro").update(level=6, xp=20, coins=99)
+        seed()
+        player = Player.objects.get(user__username="grader-pro")
+        assert (player.level, player.xp, player.coins) == (6, 20, 99)
+
+    def test_rerun_keeps_real_player_progress(self, seed_env):
+        seed()
+        user = User.objects.create_user("kid", password="kid-pass-long-99")
+        Player.objects.create(user=user, hero=Player.Hero.PRINCE, level=2, xp=10, coins=5)
+        seed()
+        assert User.objects.count() == 4
+        player = Player.objects.get(user__username="kid")
+        assert (player.level, player.xp, player.coins) == (2, 10, 5)
+        assert not Battle.objects.filter(player=player).exists()
 
     def test_grader_can_log_in_and_play(self, seed_env, client):
         seed()
@@ -83,12 +125,36 @@ class TestSeed:
             "/accounts/login/", {"username": "grader", "password": "grader-pass-1"}
         )
         assert response.url == "/play/"
-        assert client.get("/play/").status_code == 200
+        html = client.get("/play/").content.decode()
+        assert "Battle Slime" in html
+        assert "Battle Frog" not in html
+
+    def test_grader_pro_can_reach_later_stages(self, seed_env, client):
+        seed()
+        response = client.post(
+            "/accounts/login/", {"username": "grader-pro", "password": "grader-pass-1"}
+        )
+        assert response.url == "/play/"
+        html = client.get("/play/").content.decode()
+        assert "Play again" in html
+        player = Player.objects.get(user__username="grader-pro")
+        states = {monster.name: monster.state for monster in progress_for(player)[0]}
+        assert states["Slime"] == DEFEATED
+        assert states["Swamp Dragon"] == DEFEATED
+        assert states["Yeti"] == DEFEATED
+        assert states["Sphinx"] == DEFEATED
+        sphinx = Monster.objects.get(name="Sphinx")
+        start = client.post(f"/play/monsters/{sphinx.pk}/battle/")
+        assert start.status_code == 302
+        assert Battle.objects.filter(
+            player__user__username="grader-pro", monster=sphinx, status=Battle.Status.ACTIVE
+        ).exists()
 
     def test_seed_creates_four_stages_and_sixteen_monsters_once(self, seed_env):
         seed()
         assert (Stage.objects.count(), Monster.objects.count()) == (4, 16)
         Player.objects.filter(user__username="grader").update(level=4, xp=20, coins=15)
+        Battle.objects.filter(monster__stage__order__gt=1).delete()
         Stage.objects.filter(order__gt=1).delete()
 
         seed()
@@ -98,6 +164,12 @@ class TestSeed:
         assert Monster.objects.filter(stage__order=1).count() == 4
         player = Player.objects.get(user__username="grader")
         assert (player.level, player.xp, player.coins) == (4, 20, 15)
+        assert (
+            Battle.objects.filter(
+                player__user__username="grader-pro", status=Battle.Status.WON
+            ).count()
+            == 16
+        )
         expected = {
             2: (
                 "Subtraction Swamp",

@@ -144,10 +144,11 @@ Web service settings:
 Environment variables: `SECRET_KEY`, `DEBUG=False`, `DATABASE_URL` (Neon staging connection
 string), `SEED_GRADER_PASSWORD`, `SEED_ADMIN_PASSWORD`.
 
-`python manage.py seed` creates or updates the `grader` (fresh player) and `admin` (staff +
-superuser) accounts with those passwords. It is safe to run on every deploy: it never
-duplicates accounts, keeps the grader's game progress, and only changes a password when the
-environment variable changes. Render's own hostname is added to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`
+`python manage.py seed` creates or updates the `grader` (fresh player), `grader-pro` (level 5,
+Stages 1–4 already cleared), and `admin` (staff + superuser) accounts. `grader` and
+`grader-pro` share `SEED_GRADER_PASSWORD`. It is safe to run on every deploy: it never
+duplicates accounts or demo victories, keeps existing player progress, and only changes a
+password when the environment variable changes. Render's own hostname is added to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`
 automatically; set those two variables only for extra custom domains. The Python version
 comes from `.python-version`.
 
