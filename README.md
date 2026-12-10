@@ -44,6 +44,29 @@ Open the **Checks** tab on a PR to see the run. A red `CI / ci` job means lint o
 failed; it does not deploy staging or production. Once branch protection is on, `main`
 cannot be merged until that check is green.
 
+## Browser tests (Playwright)
+
+`tests/test_e2e.py` drives a real Chromium browser through the A/B test page
+(`/f48c8ec`), a full sign-up → Stage 1 battle win (checking that htmx updates the page
+without a reload), and an answer with JavaScript turned off. These tests are marked `e2e`.
+
+```bash
+# One-time: download the Chromium build Playwright uses (Linux CI adds --with-deps)
+playwright install chromium
+
+pytest -m e2e              # only the browser tests
+pytest -m "not e2e"        # everything except the browser tests
+pytest                     # both
+
+# Same as CI: keep a screenshot and trace for each failed test in test-results/
+pytest -m e2e --output test-results --screenshot only-on-failure --tracing retain-on-failure
+```
+
+They use Django's `live_server` and the isolated test database (`test_mathquest` on the
+Docker Postgres), the same as the other tests, never staging or production. OpenRouter is
+blocked in every test. Open a saved trace with `playwright show-trace test-results/<test>/trace.zip`.
+In CI, failed runs upload `test-results/` as the `playwright-test-results` artifact.
+
 ## Question generator
 
 `apps/game/generator.py` implements the Stage 1–4 monster parameter sets in

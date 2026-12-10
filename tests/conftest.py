@@ -1,4 +1,11 @@
+import os
+
 import pytest
+
+# Playwright's sync API keeps an asyncio loop running in the test thread, which makes Django
+# refuse ORM calls from that thread (SynchronousOnlyOperation). Browser tests read the test
+# database directly, so allow it for the test process only. The app itself never sets this.
+os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
 
 
 @pytest.fixture(autouse=True)

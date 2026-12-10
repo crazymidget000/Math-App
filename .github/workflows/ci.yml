@@ -1,6 +1,6 @@
 name: CI
 
-# Ruff + pytest on every PR and every push to main (plan §11 / S2-6).
+# Ruff + pytest + Playwright E2E on every PR and every push to main (plan §11 / S2-6, S4-3).
 on:
   pull_request:
   push:
@@ -49,5 +49,25 @@ jobs:
         run: |
           ruff check .
           ruff format --check .
-      - name: Pytest
-        run: pytest -q
+      - name: Pytest (unit and integration)
+        run: pytest -q -m "not e2e"
+      # S4-3: browser tests run against Django's live_server and the isolated test database
+      # (test_mathquest on the Postgres service above), never staging or production.
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Pytest (Playwright E2E)
+        run: >-
+          pytest -q -m e2e
+          --output test-results
+          --screenshot only-on-failure
+          --tracing retain-on-failure
+      # Screenshots and traces of failed browser tests only. They hold test-database pages
+      # and the dummy CI values above, no repository secrets.
+      - name: Upload Playwright artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
