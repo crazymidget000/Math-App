@@ -181,8 +181,27 @@ grader accounts work on both.
 The workflow refuses to run if `production` has commits that aren't on `main`. It needs the
 repository secret `RENDER_PRODUCTION_DEPLOY_HOOK` (Render: service **Settings → Deploy Hook**).
 
-**Production freeze:** don't promote, change production variables or reset its database during
-the announced A/B bot window (plan §12).
+### A/B test and production freeze
+
+The public experiment is at `/f48c8ec` (exactly one `<button id="abtest">` whose text is
+`kudos` or `thanks`) with live JSON at `/f48c8ec/stats`. Our own test visits count as
+impressions and clicks, so production stats must start at zero for the graded bot run.
+
+Reset **production only**, immediately before the announced window, from a one-off shell on
+the production Render service. Do not put this on the start command, and do not run it on
+staging as part of ordinary deploys:
+
+```bash
+python manage.py reset_ab --yes
+```
+
+Without `--yes` the command refuses and changes nothing. It deletes only `ABVisitor` rows;
+accounts and game progress stay put. After a reset, `/f48c8ec` still assigns a persistent
+variant and `/f48c8ec/stats` reads `0` until new visits arrive.
+
+**During the window:** do not promote, do not change production environment variables, do not
+reset the production database, and do not run `reset_ab`. Staging can still deploy from
+`main`. After the window, read production `/f48c8ec/stats`, then resume deploys.
 
 ## Project layout
 
