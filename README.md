@@ -40,9 +40,18 @@ Stop it with `docker compose down`; add `-v` to also wipe the data.
 
 GitHub Actions runs those same commands on every pull request and every push to `main`
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), with a Postgres 17 service.
-Open the **Checks** tab on a PR to see the run. A red `CI / ci` job means lint or tests
-failed; it does not deploy staging or production. Once branch protection is on, `main`
-cannot be merged until that check is green.
+Open the **Checks** tab on a PR to see the run. The check GitHub reports and enforces is
+named **`ci`** (workflow `CI`, job `ci`). A red `ci` job means lint or tests failed; it
+does not deploy staging or production, and the `main` branch policy rejects the merge.
+
+Merging to `main` requires that `ci` check to be green. The team still reviews every PR
+before merge, but GitHub does not yet require an approving review (a green PR with no
+reviews remains mergeable until the repo owner adds that to the `main` rule). Direct
+pushes to `main` are not part of the workflow. **Promote to production** only
+fast-forwards the `production` branch, so that job is not blocked by `main` rules.
+
+Repository administrators can still merge with GitHub's admin bypass. That is the
+documented exception for emergency recovery; do not use it to land a red `ci` PR.
 
 ## Question generator
 
