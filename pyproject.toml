@@ -9,4 +9,11 @@ select = ["E", "F", "I", "B", "UP", "DJ"]
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "mathquest.settings"
 testpaths = ["tests"]
-filterwarnings = ["ignore:No directory at:UserWarning"]
+filterwarnings = [
+    "ignore:No directory at:UserWarning",
+    # Raised by the pytest-base-url plugin that pytest-playwright installs, not our code.
+    "ignore:Session-scoped fixtures defined as instance methods:pytest.PytestRemovedIn10Warning",
+]
+markers = [
+    "e2e: Playwright browser tests against live_server (select with -m e2e, skip with -m 'not e2e')",
+]
