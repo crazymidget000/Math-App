@@ -183,9 +183,11 @@ repository secret `RENDER_PRODUCTION_DEPLOY_HOOK` (Render: service **Settings â†
 
 ### A/B test and production freeze
 
-The public experiment is at `/f48c8ec` (exactly one `<button id="abtest">` whose text is
-`kudos` or `thanks`) with live JSON at `/f48c8ec/stats`. Our own test visits count as
-impressions and clicks, so production stats must start at zero for the graded bot run.
+The public experiment is at `/f48c8ec`: it lists the team's course nicknames, has no pop-ups,
+and contains exactly one `<button id="abtest">` whose text is `kudos` or `thanks`. Live JSON
+is at `/f48c8ec/stats` and includes `preferred`. Nicknames come from `AB_TEST_TEAM_NICKNAMES`
+(default: the five names in `docs/mgt656/team.yaml`). Our own test visits count as impressions
+and clicks, so production stats must start at zero for the graded bot run.
 
 Reset **production only**, immediately before the announced window, from a one-off shell on
 the production Render service. Do not put this on the start command, and do not run it on
