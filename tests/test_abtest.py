@@ -9,8 +9,30 @@ from apps.abtest.models import ABVisitor
 PAGE = "/f48c8ec"
 CLICK = f"{PAGE}/click"
 STATS = f"{PAGE}/stats"
+TEAM_NICKNAMES = [
+    "excited-jackal",
+    "aggressive-wallaby",
+    "zealous-rhinoceros",
+    "sleepy-dove",
+    "synergy-goblin",
+]
 
 pytestmark = pytest.mark.django_db
+
+
+def test_public_page_lists_team_nicknames_and_exposes_preferred(client, settings):
+    settings.AB_TEST_TEAM_NICKNAMES = TEAM_NICKNAMES
+    response = client.get(PAGE)
+    html = response.content.decode()
+
+    assert response.status_code == 200
+    assert f"Team members: {', '.join(TEAM_NICKNAMES)}" in html
+    assert html.count('id="abtest"') == 1
+    assert ">kudos</button>" in html or ">thanks</button>" in html
+    assert "alert(" not in html and "confirm(" not in html
+    stats = client.get(STATS).json()
+    assert stats["preferred"] in ("kudos", "thanks")
+    assert "kudos" in stats and "thanks" in stats
 
 
 @pytest.mark.parametrize("variant", ["kudos", "thanks"])
