@@ -28,11 +28,19 @@ def resolve_turn(player_hp, monster_hp, correct, response_ms, monster_attack) ->
     return TurnResult(player_hp, monster_hp, dealt, taken, status)
 
 
+def xp_to_next_level(level: int) -> int:
+    if level < 1:
+        raise ValueError("level must be positive")
+    return level * 100
+
+
 def add_xp(level: int, xp: int, reward: int) -> tuple[int, int]:
     if level < 1 or min(xp, reward) < 0:
         raise ValueError("level must be positive; XP and reward must be nonnegative")
     xp += reward
-    while xp >= level * 100:
-        xp -= level * 100
+    threshold = xp_to_next_level(level)
+    while xp >= threshold:
+        xp -= threshold
         level += 1
+        threshold = xp_to_next_level(level)
     return level, xp

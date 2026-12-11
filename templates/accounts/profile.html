@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Profile · Math Quest{% endblock %}
+
+{% block content %}
+<section class="hero-banner profile-page">
+  {% if player %}
+  <div class="emoji">{% if player.hero == "prince" %}🤴{% else %}👸{% endif %}</div>
+  <h1>{{ player.get_hero_display }}</h1>
+  <p>{{ user.username }}</p>
+  <p>Level {{ player.level }}</p>
+  <p><label for="xp-progress">XP: {{ player.xp }} / {{ xp_threshold }}</label></p>
+  <progress id="xp-progress" value="{{ player.xp }}" max="{{ xp_threshold }}"></progress>
+  <p>{{ player.coins }} coins</p>
+  {% else %}
+  <h1>Welcome, {{ user.username }}!</h1>
+  <p>Create a hero to start battling monsters.</p>
+  {% endif %}
+</section>
+
+{% if player %}
+<section class="profile-page" aria-label="Accuracy by stage">
+  <h2>Accuracy by stage</h2>
+  {% for entry in accuracy_rows %}
+  <article class="stage-block">
+    <h3>Stage {{ entry.stage.order }}: {{ entry.stage.name }}</h3>
+    {% if entry.answered %}
+    <p>{{ entry.correct }} / {{ entry.answered }} correct · {{ entry.percent }}%</p>
+    {% else %}
+    <p>No answers yet</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

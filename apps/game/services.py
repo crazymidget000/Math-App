@@ -3,6 +3,7 @@
 from random import Random
 
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -58,6 +59,38 @@ def progress_for(player):
             }
         )
     return monsters, stages
+
+
+def stage_accuracy(player):
+    """Return every stage with this player's answered-question accuracy.
+
+    Stages stay in play order, including ones this player has never attempted.
+    Unanswered questions are excluded. ``percent`` is None when there are no
+    answered questions, so callers never divide by zero. A player takes two
+    queries: one for the stages, one grouped count of that player's answers.
+    """
+    stages = list(Stage.objects.order_by("order"))
+    counts = {}
+    if player is not None:
+        rows = (
+            Question.objects.filter(battle__player=player, answered_at__isnull=False)
+            .values("battle__monster__stage_id")
+            .annotate(
+                answered=Count("pk"),
+                correct=Count("pk", filter=Q(is_correct=True)),
+            )
+        )
+        counts = {row["battle__monster__stage_id"]: row for row in rows}
+    accuracy = []
+    for stage in stages:
+        row = counts.get(stage.pk, {})
+        answered = row.get("answered", 0)
+        correct = row.get("correct", 0)
+        percent = round(correct * 100 / answered) if answered else None
+        accuracy.append(
+            {"stage": stage, "correct": correct, "answered": answered, "percent": percent}
+        )
+    return accuracy
 
 
 def unlocked_next_stage(monster):

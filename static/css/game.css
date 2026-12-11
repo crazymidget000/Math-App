@@ -11,6 +11,11 @@ h3 {
   text-decoration: none;
 }
 
+.site-nav,
+.site-nav ul {
+  flex-wrap: wrap;
+}
+
 .site-nav form {
   margin: 0;
 }
@@ -28,6 +33,15 @@ h3 {
 .hero-banner .emoji {
   font-size: 4rem;
   line-height: 1;
+}
+
+.profile-page {
+  overflow-wrap: anywhere;
+}
+
+.profile-page progress {
+  display: block;
+  width: 100%;
 }
 
 .grown-up-note {
