@@ -32,6 +32,16 @@ def test_win_and_loss_clamp_hp():
     assert (loss.player_hp, loss.status) == (0, "lost")
 
 
+@pytest.mark.parametrize("level,threshold", [(1, 100), (2, 200), (3, 300), (10, 1000)])
+def test_xp_to_next_level(level, threshold):
+    assert rules.xp_to_next_level(level) == threshold
+
+
+def test_xp_to_next_level_rejects_nonpositive_level():
+    with pytest.raises(ValueError):
+        rules.xp_to_next_level(0)
+
+
 @pytest.mark.parametrize("xp,reward,level,left", [(0, 40, 1, 40), (90, 10, 2, 0), (90, 250, 3, 40)])
 def test_level_progress(xp, reward, level, left):
     assert rules.add_xp(1, xp, reward) == (level, left)
