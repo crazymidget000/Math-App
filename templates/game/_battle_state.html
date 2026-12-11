@@ -1,10 +1,13 @@
+{% load game_art %}
 <section id="battle-state" class="battle-arena" aria-label="Math battle">
   <header class="hero-banner">
-    <div class="monster-emoji" aria-hidden="true">{{ battle.monster.emoji }}</div>
+    {% monster_art battle.monster as monster_img %}
+    {% if monster_img %}<img src="{{ monster_img }}" alt="" width="120" height="120" style="display: block; margin: 0 auto; width: min(120px, 35vw); height: auto;">{% else %}<div class="monster-emoji" aria-hidden="true">{{ battle.monster.emoji }}</div>{% endif %}
     <h1>{{ battle.monster.name }}</h1>
     <label for="monster-hp">Monster HP: {{ battle.monster_hp }} / {{ battle.monster_max_hp }}</label>
     <progress id="monster-hp" value="{{ battle.monster_hp }}" max="{{ battle.monster_max_hp }}"></progress>
-    <p>{% if battle.player.hero == "prince" %}🤴{% else %}👸{% endif %} {{ battle.player.hero_name }}</p>
+    {% hero_art battle.player.hero as hero_img %}
+    <p>{% if hero_img %}<img src="{{ hero_img }}" alt="" width="40" height="40" style="width: 40px; height: auto; vertical-align: middle;">{% elif battle.player.hero == "prince" %}🤴{% else %}👸{% endif %} {{ battle.player.hero_name }}</p>
     <label for="player-hp">Your HP: {{ battle.player_hp }} / {{ battle.player_max_hp }}</label>
     <progress id="player-hp" value="{{ battle.player_hp }}" max="{{ battle.player_max_hp }}"></progress>
   </header>
