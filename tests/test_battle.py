@@ -340,7 +340,7 @@ def test_division_battle_uses_exact_whole_number_questions(client, hero):
     assert battle.monster_hp < beetle.max_hp
 
 
-def test_stage_four_boss_victory_does_not_open_stage_five(client, hero):
+def test_stage_four_boss_victory_opens_stage_five(client, hero):
     sphinx = Monster.objects.get(stage__order=4, order=4)
     clear_earlier(hero, sphinx.stage.order, sphinx.order)
     battle = start(client, sphinx)
@@ -349,9 +349,10 @@ def test_stage_four_boss_victory_does_not_open_stage_five(client, hero):
     assert battle.status == "won"
     html = client.get(f"/battle/{battle.pk}/").content.decode()
     assert "Division Desert complete!" in html
-    assert "is unlocked" not in html
+    assert "Mixed Castle is unlocked." in html
+    assert "You finished every stage!" not in html
     assert "Back to the map" in html
-    assert not Stage.objects.filter(order__gt=4).exists()
+    assert Stage.objects.filter(order=5, name="Mixed Castle").exists()
 
 
 def test_entire_stage_is_playable(client, hero):
