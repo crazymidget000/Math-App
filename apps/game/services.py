@@ -14,8 +14,8 @@ from . import progression, rules
 from .generator import generate_question
 from .models import Battle, Monster, Question, Stage
 
-# Stages 1–4 have questions and monsters. Stage 5 is outside this sprint.
-PLAYABLE_STAGE_LIMIT = 4
+# Stages 1–5 have questions and monsters.
+PLAYABLE_STAGE_LIMIT = 5
 
 
 def progress_for(player):

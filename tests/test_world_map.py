@@ -81,6 +81,8 @@ class TestWorldMapPage:
         slime, goblin = stage_one()[:2]
         assert f"Battle {slime.name}" in html
         assert f"Battle {goblin.name}" not in html
+        assert "Mixed Castle" in html
+        assert "Battle Sprite" not in html
         assert "🔒 Locked" in html
 
     def test_defeated_monster_can_be_replayed(self, client, hero):
@@ -107,7 +109,9 @@ class TestWorldMapPage:
         assert states[stage_two[1].name] == LOCKED
 
     def test_real_stages_unlock_one_monster_at_a_time(self, hero):
-        for stage_order in range(1, 5):
+        stage_five = list(Monster.objects.filter(stage__order=5).order_by("order"))
+        assert [states_by_name(hero)[monster.name] for monster in stage_five] == [LOCKED] * 4
+        for stage_order in range(1, 6):
             monsters = list(Monster.objects.filter(stage__order=stage_order).order_by("order"))
             states = states_by_name(hero)
             assert states[monsters[0].name] == UNLOCKED
@@ -120,14 +124,17 @@ class TestWorldMapPage:
                     assert states[monsters[index + 1].name] == UNLOCKED
                 for later in monsters[index + 2 :]:
                     assert states[later.name] == LOCKED
-            if stage_order < 4:
+            if stage_order < 5:
                 upcoming = list(
                     Monster.objects.filter(stage__order=stage_order + 1).order_by("order")
                 )
                 states = states_by_name(hero)
                 assert states[upcoming[0].name] == UNLOCKED
                 assert states[upcoming[1].name] == LOCKED
-        assert not Stage.objects.filter(order__gt=4).exists()
+        hydra = Monster.objects.get(stage__order=5, is_boss=True)
+        assert services.unlocked_next_stage(hydra) is None
+        assert states_by_name(hero)[hydra.name] == DEFEATED
+        assert not Stage.objects.filter(order__gt=5).exists()
 
     def test_stages_beyond_playable_limit_stay_locked(self, hero):
         stage = Stage.objects.create(
