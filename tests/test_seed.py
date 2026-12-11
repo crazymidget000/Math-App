@@ -6,7 +6,7 @@ from django.core.management import CommandError, call_command
 
 from apps.accounts.models import Player
 from apps.game.models import Battle, Monster, Stage
-from apps.game.progression import DEFEATED
+from apps.game.progression import DEFEATED, LOCKED, UNLOCKED
 from apps.game.services import progress_for
 
 
@@ -61,6 +61,9 @@ class TestSeed:
         assert playable.count() == 16
         assert won_ids == set(playable.values_list("id", flat=True))
         assert playable.filter(is_boss=True).count() == 4
+        stage_five = Monster.objects.filter(stage__order=5)
+        assert stage_five.count() == 4
+        assert won_ids.isdisjoint(stage_five.values_list("id", flat=True))
 
     def test_running_twice_creates_no_duplicates(self, seed_env):
         seed()
@@ -143,6 +146,9 @@ class TestSeed:
         assert states["Swamp Dragon"] == DEFEATED
         assert states["Yeti"] == DEFEATED
         assert states["Sphinx"] == DEFEATED
+        assert states["Sprite"] == UNLOCKED
+        assert states["Knight"] == LOCKED
+        assert states["Crown Hydra"] == LOCKED
         sphinx = Monster.objects.get(name="Sphinx")
         start = client.post(f"/play/monsters/{sphinx.pk}/battle/")
         assert start.status_code == 302
@@ -150,9 +156,9 @@ class TestSeed:
             player__user__username="grader-pro", monster=sphinx, status=Battle.Status.ACTIVE
         ).exists()
 
-    def test_seed_creates_four_stages_and_sixteen_monsters_once(self, seed_env):
+    def test_seed_creates_five_stages_and_twenty_monsters_once(self, seed_env):
         seed()
-        assert (Stage.objects.count(), Monster.objects.count()) == (4, 16)
+        assert (Stage.objects.count(), Monster.objects.count()) == (5, 20)
         Player.objects.filter(user__username="grader").update(level=4, xp=20, coins=15)
         Battle.objects.filter(monster__stage__order__gt=1).delete()
         Stage.objects.filter(order__gt=1).delete()
@@ -160,7 +166,7 @@ class TestSeed:
         seed()
         seed()
 
-        assert (Stage.objects.count(), Monster.objects.count()) == (4, 16)
+        assert (Stage.objects.count(), Monster.objects.count()) == (5, 20)
         assert Monster.objects.filter(stage__order=1).count() == 4
         player = Player.objects.get(user__username="grader")
         assert (player.level, player.xp, player.coins) == (4, 20, 15)
@@ -170,6 +176,9 @@ class TestSeed:
             ).count()
             == 16
         )
+        assert not Battle.objects.filter(
+            player__user__username="grader-pro", monster__stage__order=5
+        ).exists()
         expected = {
             2: (
                 "Subtraction Swamp",
@@ -278,6 +287,89 @@ class TestSeed:
                         40,
                         True,
                         {"op": "div", "divisors": [2, 3, 4, 5, 6, 7, 8, 9], "quotient_max": 10},
+                    ),
+                ],
+            ),
+            5: (
+                "Mixed Castle",
+                "mixed",
+                [
+                    (
+                        "Sprite",
+                        60,
+                        15,
+                        40,
+                        10,
+                        False,
+                        {
+                            "op": "mixed",
+                            "pool": [
+                                {"op": "add", "max_sum": 10},
+                                {"op": "sub", "max_a": 10},
+                                {"op": "mul", "factors": [2, 5, 10], "other_max": 10},
+                                {"op": "div", "divisors": [2, 5, 10], "quotient_max": 10},
+                            ],
+                        },
+                    ),
+                    (
+                        "Knight",
+                        80,
+                        15,
+                        50,
+                        15,
+                        False,
+                        {
+                            "op": "mixed",
+                            "pool": [
+                                {"op": "add", "max_sum": 20},
+                                {"op": "sub", "max_a": 20},
+                                {"op": "mul", "factors": [3, 4, 6], "other_max": 10},
+                                {"op": "div", "divisors": [3, 4, 6], "quotient_max": 10},
+                            ],
+                        },
+                    ),
+                    (
+                        "Mage",
+                        100,
+                        15,
+                        60,
+                        20,
+                        False,
+                        {
+                            "op": "mixed",
+                            "pool": [
+                                {"op": "add", "a_range": [10, 99], "b_range": [1, 9]},
+                                {"op": "sub", "a_range": [20, 99], "b_range": [1, 9]},
+                                {"op": "mul", "factors": [7, 8, 9], "other_max": 10},
+                                {"op": "div", "divisors": [7, 8, 9], "quotient_max": 10},
+                            ],
+                        },
+                    ),
+                    (
+                        "Crown Hydra",
+                        140,
+                        20,
+                        100,
+                        40,
+                        True,
+                        {
+                            "op": "mixed",
+                            "pool": [
+                                {
+                                    "op": "add",
+                                    "a_range": [10, 99],
+                                    "b_range": [10, 99],
+                                    "max_sum": 100,
+                                },
+                                {"op": "sub", "a_range": [20, 100], "b_range": [10, 99]},
+                                {"op": "mul", "a_range": [2, 10], "b_range": [2, 10]},
+                                {
+                                    "op": "div",
+                                    "divisors": [2, 3, 4, 5, 6, 7, 8, 9],
+                                    "quotient_max": 10,
+                                },
+                            ],
+                        },
                     ),
                 ],
             ),

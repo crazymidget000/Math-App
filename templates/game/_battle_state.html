@@ -40,6 +40,7 @@
       {% if battle.monster.is_boss %}
         <p>{{ battle.monster.stage.name }} complete!</p>
         {% if next_stage %}<p>{{ next_stage.name }} is unlocked.</p>{% endif %}
+        {% if battle.monster.stage.order == 5 %}<p>You finished every stage!</p>{% endif %}
       {% endif %}
     {% elif battle.status == "lost" %}
       <h2>Good effort. Try again!</h2><p>Your XP and coins are safe.</p>

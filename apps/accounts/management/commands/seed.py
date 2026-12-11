@@ -16,7 +16,7 @@ CLEARED_STAGE_LIMIT = 4
 
 
 class Command(BaseCommand):
-    help = "Create grader accounts and any missing Stage 2–4 content. Safe to run repeatedly."
+    help = "Create grader accounts and any missing Stage 2–5 content. Safe to run repeatedly."
 
     @transaction.atomic
     def handle(self, *args, **options):

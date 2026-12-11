@@ -1,4 +1,4 @@
-"""Database-independent questions for Stages 1–4."""
+"""Database-independent questions for Stages 1–5."""
 
 from dataclasses import dataclass
 from random import Random
@@ -49,8 +49,11 @@ def generate_question(params: dict, rng: Random) -> GeneratedQuestion:
     """Generate a question using the monster's JSON params and the supplied RNG.
 
     Supports ``add`` (inclusive ``max_sum``), ``sub`` (inclusive ``max_a``),
-    ``mul`` (``factors`` with inclusive ``other_max``, or inclusive ranges), and
-    ``div`` (positive ``divisors`` and inclusive ``quotient_max``). Omitted add/sub
+    ``mul`` (``factors`` with inclusive ``other_max``, or inclusive ranges),
+    ``div`` (positive ``divisors`` and inclusive ``quotient_max``), and ``mixed``
+    (a non-empty ``pool`` of those parameter sets; one entry is chosen and generated).
+    Nested mixed entries are rejected. The returned operation is always the chosen
+    concrete operation, never ``mixed``. Omitted add/sub
     ranges default to [0, maximum]; zero operands and zero answers are allowed.
     Explicit ranges and maximum constraints apply together. Subtraction always has
     a >= b. A factor multiplication uses the factor as the first operand and an
@@ -64,12 +67,14 @@ def generate_question(params: dict, rng: Random) -> GeneratedQuestion:
     This stateless function leaves battle-level repeat avoidance to the caller.
     """
     operation = params.get("op")
+    if operation == "mixed":
+        return _generate_mixed(params, rng)
     if operation == "mul":
         return _generate_multiplication(params, rng)
     if operation == "div":
         return _generate_division(params, rng)
     if operation not in ("add", "sub"):
-        raise ValueError("op must be 'add', 'sub', 'mul', or 'div'")
+        raise ValueError("op must be 'add', 'sub', 'mul', 'div', or 'mixed'")
 
     maximum_key = "max_sum" if operation == "add" else "max_a"
     maximum = (
@@ -101,6 +106,21 @@ def generate_question(params: dict, rng: Random) -> GeneratedQuestion:
     return GeneratedQuestion(
         prompt=f"{a} {symbol} {b}", a=a, b=b, operation=operation, answer=answer
     )
+
+
+def _generate_mixed(params, rng):
+    pool = params.get("pool")
+    if not isinstance(pool, (list, tuple)) or not pool:
+        raise ValueError("pool must be a non-empty list of question parameters")
+    for entry in pool:
+        if not isinstance(entry, dict):
+            raise ValueError("pool entries must be question parameter dictionaries")
+        if entry.get("op") == "mixed":
+            raise ValueError("pool entries must not be mixed")
+        # Validate every entry before drawing so a bad sibling cannot be skipped.
+        generate_question(entry, Random(0))
+    chosen = rng.choice(pool)
+    return generate_question(chosen, rng)
 
 
 def _generate_multiplication(params, rng):
