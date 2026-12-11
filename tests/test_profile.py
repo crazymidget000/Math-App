@@ -203,15 +203,20 @@ class TestProfilePage:
         assert "4 / 4" not in content
         assert "rival" not in content
 
-    def test_dynamic_stage_five_appears_in_order(self, client, player):
-        review = Stage.objects.create(
-            order=5, slug="mixed-review", name="Mixed Review", operation="mixed"
+    def test_dynamic_stage_appears_after_seeded_stages(self, client, player):
+        next_order = Stage.objects.order_by("-order").values_list("order", flat=True).first() + 1
+        extra = Stage.objects.create(
+            order=next_order,
+            slug=f"extra-stage-{next_order}",
+            name="Extra Review",
+            operation="mixed",
         )
-        ask(battle(player, monster_for(review, "Review Sprite"), Battle.Status.WON), correct=True)
+        ask(battle(player, monster_for(extra, "Review Sprite"), Battle.Status.WON), correct=True)
         client.force_login(player.user)
         content = client.get("/profile/").content.decode()
         names = list(Stage.objects.order_by("order").values_list("name", flat=True))
-        assert "Mixed Review" in names
+        assert "Mixed Castle" in names
+        assert names[-1] == "Extra Review"
         assert [content.index(name) for name in names] == sorted(
             content.index(name) for name in names
         )
