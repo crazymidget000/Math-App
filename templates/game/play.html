@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% load game_art %}
 
 {% block title %}World map · Math Quest{% endblock %}
 
 {% block content %}
 <section class="hero-banner">
   {% if player %}
-  <div class="emoji">{% if player.hero == "prince" %}🤴{% else %}👸{% endif %}</div>
+  {% hero_art player.hero as hero_img %}
+  <div class="emoji">{% if hero_img %}<img src="{{ hero_img }}" alt="" width="72" height="72" style="width: 72px; height: auto;">{% elif player.hero == "prince" %}🤴{% else %}👸{% endif %}</div>
   <h1>Welcome, {{ user.username }}!</h1>
   <p>Level {{ player.level }} · {{ player.xp }} XP · {{ player.coins }} coins</p>
   <p>Answer correctly to attack. Defeat each monster to unlock the next!</p>
@@ -31,7 +33,8 @@
   <div class="monster-grid">
     {% for monster in entry.monsters %}
     <article class="monster-card" data-state="{{ monster.state }}">
-      <div class="monster-emoji" aria-hidden="true">{{ monster.emoji }}</div>
+      {% monster_art monster as monster_img %}
+      {% if monster_img %}<img src="{{ monster_img }}" alt="" width="96" height="96" style="display: block; margin: 0 auto; width: min(96px, 30vw); height: auto;">{% else %}<div class="monster-emoji" aria-hidden="true">{{ monster.emoji }}</div>{% endif %}
       <h3>{{ monster.name }}{% if monster.is_boss %} · Boss{% endif %}</h3>
       <p>{{ monster.max_hp }} HP · {{ monster.xp_reward }} XP · {{ monster.coin_reward }} coins</p>
       {% if monster.state == "defeated" %}
