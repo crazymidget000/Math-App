@@ -78,7 +78,7 @@ In CI, failed runs upload `test-results/` as the `playwright-test-results` artif
 
 ## Question generator
 
-`apps/game/generator.py` implements the Stage 1–4 monster parameter sets in
+`apps/game/generator.py` implements the Stage 1–5 monster parameter sets in
 [`docs/plan.md`](docs/plan.md), section 6. Pass a monster's `question_params` and
 reuse a `random.Random` instance:
 
@@ -98,18 +98,20 @@ and a whole-number quotient. Invalid or impossible parameters raise `ValueError`
 The battle service keeps the answer on the server until the player answers and
 avoids consecutive duplicate questions.
 
-The generator tests cover all sixteen Stage 1–4 configurations and run with pytest,
+Stage 5 selects from a configured pool of addition, subtraction, multiplication,
+and division parameters. Each generated question records its concrete operation.
+The generator tests cover all twenty Stage 1–5 configurations and run with pytest,
 or independently without Django, Postgres, or third-party packages:
 
 ```bash
 python -m unittest discover -s tests -p test_generator.py
 ```
 
-## Playing Stages 1–4
+## Playing Stages 1–5
 
 Run `python manage.py migrate` after updating the code. The game migrations create
-Addition Meadow, Subtraction Swamp, Multiplication Mountain, and Division Desert,
-sixteen monsters in all. `python manage.py seed` also fills in Stages 2–4 if they
+Addition Meadow, Subtraction Swamp, Multiplication Mountain, Division Desert, and
+Mixed Castle, twenty monsters in all. `python manage.py seed` also fills in Stages 2–5 if they
 are missing. Sign up or log in, open `/play/`, and choose **Battle Slime**. Answer
 the question and press **Attack!**. Correct answers deal 20 damage (30 within six
 seconds); mistakes cost 15 HP, or 20 against the boss. There is no time limit.
@@ -118,7 +120,12 @@ Defeating a monster unlocks the next one, and defeating a boss unlocks the next 
 You can resume an active battle, leave it, or retry after losing. A win awards XP
 and coins once per battle; replaying a completed monster is allowed. Each stage's
 rewards are 40/50/60/100 XP and 10/15/20/40 coins. A win that crosses `level × 100`
-XP levels the hero up and keeps the extra XP. Stage 5 is not playable yet.
+XP levels the hero up and keeps the extra XP. Stage 5 unlocks after the Stage 4 boss;
+defeating its Crown Hydra boss completes the quest.
+
+Open `/profile/` while logged in to see your hero, level, XP progress, coins, and
+accuracy for each stage. Accuracy includes answered questions across battle outcomes;
+unanswered questions do not count, and stages without answers show an empty state.
 
 Battle state is stored on the server. Answer submissions include the question ID
 so repeated or stale submissions cannot attack twice. Services lock the player
@@ -126,10 +133,13 @@ and battle inside a transaction, and only the owning player can access a battle.
 The page works both with htmx updates and ordinary form submissions.
 
 ```bash
-pytest tests/test_rules.py tests/test_battle.py tests/test_battle_concurrency.py
+pytest tests/test_rules.py tests/test_battle.py tests/test_stage_five.py tests/test_profile.py tests/test_battle_concurrency.py
 ```
 
 The concurrency tests require PostgreSQL; SQLite does not exercise row locks.
+`tests/test_battle.py` was restored in Sprint 4, including consecutive-question
+and full-stage regression coverage. PR #59 aligns the battle and profile tests
+with Stage 5; see [the Sprint 4 report](docs/mgt656/sprints/sprint-4.md) for status.
 
 ## Ask the Wizard (Sprint 2)
 
@@ -147,8 +157,10 @@ Only the question's operands, operation and numeric player answer enter the user
 Missing credentials, provider errors, timeouts, or invalid JSON use a predefined hint.
 This means a working fallback alone does **not** verify the real OpenRouter integration.
 The response is checked for required fields, allowed strategies, up to four steps and
-160-character text bounds. Answer-leak detection, daily limits and strategy icons remain
-Sprint 3 work; the model is instructed not to state the answer, without a leakage guarantee.
+160-character text bounds. Answer-leak detection, daily limits, and strategy icons are
+implemented. `AI_DAILY_HINT_LIMIT` defaults to 10 per player per UTC day; reaching it
+skips the provider call and displays a resting-wizard message. Leakage checks do not
+guarantee detection of every possible paraphrase.
 
 ```bash
 pytest tests/test_tutor.py tests/test_tutor_concurrency.py
@@ -244,7 +256,7 @@ reset the production database, and do not run `reset_ab`. Staging can still depl
 mathquest/      Django config: settings, URLs, WSGI entry point
 apps/           All feature code, one folder per feature
   accounts/       sign-up, login, Player profile, hero choice
-  game/           question generator, battle rules, playable Stage 1
+  game/           question generator, battle rules, playable Stages 1–5
   tutor/          AI tutor "Ask the Wizard" (Sprint 2+)
   abtest/         A/B test page (S1-5)
 templates/      HTML pages, one subfolder per app

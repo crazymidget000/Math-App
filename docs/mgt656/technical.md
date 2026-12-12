@@ -1,35 +1,25 @@
-﻿# Technical challenges and testing strategy
+# Technical challenges and testing strategy
 
-Sprint 3 source reviewed: `d14d8c0`. Our focus is three technical challenges: live battles, CI/CD, and structured AI hints with usage limits. Implementation is merged; deployed acceptance and branch-protection settings still need confirmation.
+Source reviewed: `7dd2b6b` (Sprint 4, December 11, 2026).
 
-## Live battles with htmx
+## Technical challenges
 
-[PR #35](https://github.com/crazymidget000/Math-App/pull/35) tests and extends the existing battle flow: `apps/game/views.py` and `templates/game/_battle_state.html` update HP and questions without a full reload; ordinary form POSTs redirect when JavaScript is disabled. Ownership checks, validated input, and transactional question IDs prevent unauthorized or duplicate attacks.
-
-**See it:** on staging, start a battle from `/play/`, answer correctly and incorrectly, then repeat with JavaScript disabled. `tests/test_battle_htmx.py` checks both server response paths; actual browser swaps still require manual QA.
-
-## CI and deliberate production deployment
-
-[PR #30](https://github.com/crazymidget000/Math-App/pull/30) adds `.github/workflows/ci.yml`: Ruff and pytest run with PostgreSQL on every PR and push to `main`; failures fail the job. The README documents staging auto-deployment from `main`; `.github/workflows/promote.yml` ([PR #20](https://github.com/crazymidget000/Math-App/pull/20), delivered in Sprint 2) manually advances `production` and calls Render's deploy hook.
-
-**See it:** inspect PR Checks and Actions; after staging QA, use **Promote to production** and verify the completed deployment in Render. Missing confirmation/configuration, branch divergence, and hook HTTP errors fail promotion. The workflow does not verify deployment readiness or roll back automatically; required CI merge protection and live hosting configuration remain to be confirmed.
-
-## Structured AI hints and per-user limits
-
-[PR #36](https://github.com/crazymidget000/Math-App/pull/36) completes `apps/tutor/client.py`, `validate.py`, `services.py`, `models.py`, and `templates/tutor/_hint.html`: validated JSON supplies up to four short steps and a fixed strategy that drives the icon. Prompts contain only server-owned math data; malformed responses, detected answer leaks, timeouts, or HTTP errors produce canned hints. Stored hints are reused, and `AI_DAILY_HINT_LIMIT` limits daily requests per player using database locks; reaching it skips OpenRouter, logs `limit_reached`, and displays the resting-wizard message.
-
-**See it:** after a wrong answer on staging, request a hint and repeat to check reuse. Verify saved status `ok` and provider activity to distinguish a real response from fallback; test the quota in an isolated environment. Real-provider staging evidence is still pending. Answer-leak checks cover digit boundaries and spelled-out numbers, not every possible paraphrase.
+- **Live battles with htmx:** `apps/game/views.py`, `apps/game/services.py`, and `templates/game/_battle_state.html` update HP and questions without reloading, with ordinary POST redirects when JavaScript is disabled; ownership checks and transactional question IDs prevent unauthorized or duplicate attacks ([PR #35](https://github.com/crazymidget000/Math-App/pull/35)). **See it:** start a battle from `/play/`, answer correctly and incorrectly, then repeat with JavaScript disabled.
+- **CI and deliberate production deployment:** `.github/workflows/ci.yml` runs Ruff and pytest on PRs and pushes to `main` ([PR #30](https://github.com/crazymidget000/Math-App/pull/30)); staging auto-deployment and the required `ci` merge check are documented in README ([PR #53](https://github.com/crazymidget000/Math-App/pull/53)). `.github/workflows/promote.yml` advances `production` and calls Render's hook, rejecting divergence and HTTP failures ([PR #20](https://github.com/crazymidget000/Math-App/pull/20)). **See it:** inspect PR checks and a staging deploy, then the manual promotion run; current hosting/protection settings were not independently verified here, and promotion does not check readiness or roll back automatically.
+- **Structured AI hints and per-user limits:** `apps/tutor/client.py`, `validate.py`, `services.py`, and `templates/tutor/_hint.html` validate short JSON hints, render strategy icons, cache responses, and enforce a daily quota with database locks; invalid output, answer leaks, and provider failures use canned hints ([PR #36](https://github.com/crazymidget000/Math-App/pull/36)). **See it:** request a hint after a wrong answer, repeat to check reuse, and verify saved status `ok` plus provider activity for a real response. Allison confirmed the deployed hint interaction works; a provider-log check was not included in this documentation review.
+- **Browser regression tests:** `tests/test_e2e.py` and `.github/workflows/ci.yml` add Chromium signup-to-battle-victory, htmx without reload, no-JavaScript answers, and A/B assignment/click/stats journeys; failed CI runs retain screenshots and traces ([PR #54](https://github.com/crazymidget000/Math-App/pull/54)). **See it:** install Chromium with `python -m playwright install chromium`, run `pytest -m e2e`, or inspect the Playwright step in `ci`.
 
 ## Testing strategy
 
-| Level | What we test and where |
+| Level | What we test |
 |---|---|
-| Unit | Seeded arithmetic generation across sixteen monster configurations, nonnegative subtraction, and whole-number division (`tests/test_generator.py`); damage, timing, and XP carry-over (`tests/test_rules.py`); JSON validation and answer-leak cases (`tests/test_tutor.py`). |
-| Django integration | Accounts, map unlocks, seed idempotency, and battle partial/redirect responses (`tests/test_accounts.py`, `test_world_map.py`, `test_seed.py`, `test_battle_htmx.py`). Tutor tests cover valid/invalid output, missing keys, timeout/HTTP errors, limits, repeated requests, and strategy icons. `tests/test_abtest.py` checks persistent variants and single-count impressions/clicks. |
-| PostgreSQL concurrency | Once-only battle rewards and serialized hint/quota requests (`tests/test_battle_concurrency.py`, `test_tutor_concurrency.py`). PostgreSQL is necessary to exercise row locks. |
+| Unit | Twenty monster configurations, mixed operations, and invalid generator inputs (`tests/test_generator.py`); damage/XP rules (`test_rules.py`); tutor validation (`test_tutor.py`); art lookup (`test_game_art.py`). |
+| Django integration | Accounts, map unlocks, repeatable seed/grader-pro setup, battle ownership and repeat submissions, full-stage/non-repetition regressions, Stage 5 completion, profile privacy/accuracy, A/B counting and guarded reset (`test_accounts.py`, `test_world_map.py`, `test_seed.py`, `test_battle.py`, `test_battle_htmx.py`, `test_stage_five.py`, `test_profile.py`, `test_abtest.py`, `test_reset_ab.py`). |
+| PostgreSQL concurrency | Once-only battle rewards and serialized hint/quota requests (`test_battle_concurrency.py`, `test_tutor_concurrency.py`); PostgreSQL is required to exercise row locks. |
+| Browser | Chromium journeys against Django's local `live_server` and isolated test database (`test_e2e.py`), never shared staging or production. |
 
-**Mocks:** `tests/conftest.py` blocks unmocked OpenRouter calls; provider tests supply fake responses. This keeps tests deterministic and avoids API charges. Run `ruff check .`, `ruff format --check .`, and `pytest -q` with local PostgreSQL available. Gina reported CI passing on PR #35; this documentation update did not rerun the suite.
+**Mocks and limits:** `tests/conftest.py` blocks unmocked OpenRouter calls; provider tests use fake responses to avoid charges and nondeterminism. Browser tests do not yet cover Stage 5, profile, or phone-width layouts. Live hosting, mobile usability, and real-model wording need manual checks because local tests and mocks cannot establish them. Answer-leak detection cannot cover every paraphrase. Screenshots may illustrate these checks but are optional documentation.
 
-**Not yet covered:** Playwright is planned but not implemented, so browser DOM swaps and full journeys require manual testing. Phone layout, live deployments, and real-model wording require manual QA because server-side tests and provider mocks cannot establish those outcomes. PR #35 removed `tests/test_battle.py`; restore its missing regression scenarios, including consecutive-question repetition and full-stage battle flows. XP and division unit tests remain, but do not replace these integration checks.
+**Manual acceptance:** Allison found Stage 5 missing during manual playtesting, reported it to JT, and retested after JT had the AI agent revise the code. She confirmed the final game and A/B flows worked on staging and production. The [Sprint 4 screenshots](sprints/sprint-4.md#screenshots) illustrate hint rendering, battle rewards, progression, art/fallback, final Stage 5 victory, and both A/B pages and stats. The captured `preferred` values match the higher click-through rate in each environment. This manual acceptance complements the isolated automated tests; the screenshots do not establish provider-call status or GitHub CI results.
 
-Playwright remains a future extension listed in the build plan, not a completed fourth challenge. Before submission, record fresh-account staging/production QA, real-provider evidence, and branch-protection confirmation; screenshots belong in `docs/mgt656/sprints/img/`.
+**Checks and current results:** CI runs `ruff check .`, `ruff format --check .`, `pytest -q -m "not e2e"`, and `pytest -q -m e2e` with PostgreSQL. Before PR #59, standalone generator tests passed (4 tests); a focused SQLite run of Stage 5, profile, battle, seed, art, reset, and A/B tests had 70 passes and 2 failures. [PR #59](https://github.com/crazymidget000/Math-App/pull/59) fixes both stale assumptions: the profile fixture duplicated Stage 5, and the battle test expected the old four-stage behavior. That earlier result is historical; automated tests were not rerun after syncing the fix in this documentation review.

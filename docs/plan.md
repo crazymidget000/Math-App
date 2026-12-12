@@ -18,7 +18,7 @@
 
 This follows our approved proposal (Proposal 2, "Math Quest"). Out of scope for the MVP: real-time combat, complex animation, multiplayer, open-world maps, equipment/shop/inventory, native mobile apps.
 
-**Team:** inner-wrath (Alison Liu, Gina Moon, Jung Tae Ji, Phuong Vu, Shixuan Sun)
+**Team:** inner-wrath (Allison Liu, Gina Moon, Jung Tae Ji, Phuong Vu, Shixuan Sun)
 **Course:** MGT 656, Fall 2026 (Kyle Jensen)
 
 ---
@@ -502,7 +502,7 @@ database: postgres
 members:
   - nickname: blushing-leopard   # Phuong Vu
     github: TODO
-  - nickname: TODO               # Alison Liu
+  - nickname: TODO               # Allison Liu
     github: TODO
   - nickname: TODO               # Gina Moon
     github: TODO
@@ -528,7 +528,7 @@ One concrete thing that worked or didn't, and what we changed.
 
 ## 14. Open items to fill in
 
-- [ ] Course nicknames + GitHub usernames for Alison, Gina, Jung Tae and Shixuan (needed for `team.yaml` **and** the A/B page member list)
+- [ ] Course nicknames + GitHub usernames for Allison, Gina, Jung Tae and Shixuan (needed for `team.yaml` **and** the A/B page member list)
 - [ ] Repo URL, staging URL and (Sprint 2) production URL
 - [ ] OpenRouter key from Kyle → Render env vars (staging + prod), never in git
 - [ ] Pick the OpenRouter model and set `OPENROUTER_MODEL`

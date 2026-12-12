@@ -36,7 +36,7 @@ While preparing this report, the coding agent found that the htmx PR removed an 
 - Gina: htmx battle tests and replay-link fix.
 - Shixuan: AI tutor validation and daily limit.
 - Phuong: CI workflow.
-- Alison: Sprint 3 report and technical documentation.
+- Allison: Sprint 3 report and technical documentation.
 
 ## Backlog changes for Sprint 4
 
